@@ -1,0 +1,12 @@
+# 根目录：只放行入口、说明和 reports/
+*
+!.gitignore
+!index.html
+!README.md
+!LICENSE
+!reports/
+
+# reports/：只放行 HTML 报告和 index.json
+reports/*
+!reports/index.json
+!reports/market_weekly_*.html
