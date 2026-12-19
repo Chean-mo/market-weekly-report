@@ -4,22 +4,26 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>周度市场观察</title>
+  <title>市场与行业观察</title>
   <style>
     :root{--bg:#f5f7fb;--surface:#fff;--ink:#22304a;--muted:#71809a;--rule:#dfe6f0;--accent:#3267d6}
     *{box-sizing:border-box;border-radius:0}
     body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
     .toolbar{position:sticky;top:0;z-index:10;border-bottom:1px solid var(--rule);background:rgba(255,255,255,.97)}
     .toolbar-inner{width:min(100%,1100px);min-height:72px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:18px}
-    .brand{margin-right:auto;white-space:nowrap}
+    .brand{white-space:nowrap}
     .brand strong{display:block;font-size:19px;line-height:1.35}
     .brand span{display:block;margin-top:2px;color:var(--muted);font-size:12px}
-    .navigation{display:flex;align-items:center;gap:8px}
+    .tabs{display:flex;border:1px solid var(--rule);background:var(--surface)}
+    .tab{min-height:38px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;padding:0 14px;cursor:pointer}
+    .tab.active{background:var(--accent);color:#fff}
+    .tab:hover:not(.active){color:var(--accent)}
+    .navigation{display:flex;align-items:center;gap:8px;margin-left:auto}
     button,select,.open-link{min-height:38px;border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:inherit;font-size:14px}
     button{padding:6px 12px;cursor:pointer}
     button:hover:not(:disabled),select:hover,.open-link:hover{border-color:var(--accent);color:var(--accent)}
     button:disabled{cursor:not-allowed;opacity:.4}
-    select{max-width:210px;padding:6px 30px 6px 10px;cursor:pointer}
+    select{min-width:140px;max-width:240px;padding:6px 30px 6px 10px;cursor:pointer}
     .open-link{padding:6px 12px;text-decoration:none;white-space:nowrap}
     main{width:min(100%,1100px);margin:0 auto;padding:24px}
     #report{display:block;width:100%;min-height:70vh;border:0;background:transparent}
@@ -29,8 +33,7 @@
     [hidden]{display:none!important}
     @media(max-width:680px){
       .toolbar-inner{flex-wrap:wrap;gap:10px;padding:12px 16px}
-      .brand{width:100%}
-      .navigation{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+      .navigation{margin-left:0;width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto}
       .open-link{display:none}
       select{width:100%;max-width:none}
       main{padding:16px 0}
@@ -40,109 +43,172 @@
 <body>
   <header class="toolbar">
     <div class="toolbar-inner">
-      <div class="brand"><strong>周度市场观察</strong><span>市场体温与行业风向标</span></div>
-      <nav class="navigation" aria-label="历史周报告导航">
+      <div class="brand"><strong>市场与行业观察</strong><span>周度体温 · 季度深度</span></div>
+      <div class="tabs" role="tablist">
+        <button class="tab active" role="tab" data-type="weekly">周度报告</button>
+        <button class="tab" role="tab" data-type="quarterly">季度报告</button>
+      </div>
+      <nav class="navigation" aria-label="报告导航">
         <button id="older" type="button">上一周</button>
-        <select id="week-select" aria-label="选择报告日期" disabled></select>
+        <select id="report-select" aria-label="选择报告" disabled></select>
         <button id="newer" type="button">后一周</button>
+        <a id="open-report" class="open-link" href="#" target="_blank" rel="noopener">打开原始报告</a>
       </nav>
-      <a id="open-report" class="open-link" href="#" target="_blank" rel="noopener">打开原始报告</a>
     </div>
   </header>
   <main>
     <div id="loading" class="message"><strong>正在读取报告清单</strong></div>
     <div id="error" class="message" hidden><strong>报告暂时无法加载</strong><p id="error-detail"></p></div>
-    <iframe id="report" title="周度市场报告" hidden></iframe>
+    <iframe id="report" title="市场报告" hidden></iframe>
   </main>
   <script>
-    const reportDirectory = "reports/";
+    const QUARTERLY_DIR = "quarters/";
+    const WEEKLY_DIR = "reports/";
     const frame = document.getElementById("report");
-    const select = document.getElementById("week-select");
+    const select = document.getElementById("report-select");
     const olderButton = document.getElementById("older");
     const newerButton = document.getElementById("newer");
     const openLink = document.getElementById("open-report");
     const loading = document.getElementById("loading");
     const error = document.getElementById("error");
     const errorDetail = document.getElementById("error-detail");
-    let reports = [];
+    const tabs = document.querySelectorAll(".tab");
 
-    function dateLabel(value) {
-      const [year, month, day] = value.split("-");
-      return `${year}年${Number(month)}月${Number(day)}日`;
+    let currentType = "weekly";
+    let reports = [];
+    let dirBase = WEEKLY_DIR;
+
+    function labelWeek(value) {
+      const [y, m, d] = value.split("-");
+      return `${y}年${Number(m)}月${Number(d)}日`;
+    }
+    function labelQuarter(q) {
+      return `${q.year} 年 Q${q.quarter}`;
+    }
+    function currentLabel(report) {
+      return report.date ? labelWeek(report.date) : labelQuarter(report);
     }
 
     function resizeReport() {
       try {
-        const document = frame.contentDocument;
-        if (!document) return;
-        const height = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
-        frame.style.height = `${height + 2}px`;
-      } catch (_) {
-        frame.style.height = "85vh";
-      }
+        const h = Math.max(frame.contentDocument.body.scrollHeight,
+                           frame.contentDocument.documentElement.scrollHeight);
+        frame.style.height = `${h + 4}px`;
+      } catch (_) { frame.style.height = "85vh"; }
     }
 
-    function showReport(value, updateAddress = true) {
-      const index = reports.findIndex(report => report.date === value);
-      if (index < 0) return;
-      const report = reports[index];
-      select.value = report.date;
-      olderButton.disabled = index === reports.length - 1;
-      newerButton.disabled = index === 0;
-      openLink.href = reportDirectory + report.file;
-      frame.title = `${dateLabel(report.date)}周度市场报告`;
+    function showReport(idx, updateAddress = true) {
+      if (idx < 0 || idx >= reports.length) return;
+      const report = reports[idx];
+      select.value = report.date || `${report.year}-Q${report.quarter}`;
+      olderButton.disabled = idx === reports.length - 1;
+      newerButton.disabled = idx === 0;
+      const url = dirBase + report.file;
+      openLink.href = url;
+      frame.title = `${currentLabel(report)}${currentType === "weekly" ? "周度" : "季度"}报告`;
       error.hidden = true;
       frame.hidden = false;
-      if (frame.getAttribute("src") !== reportDirectory + report.file) {
-        frame.src = reportDirectory + report.file;
+      if (frame.getAttribute("src") !== url) {
+        frame.src = url;
       } else {
         resizeReport();
       }
       if (updateAddress) {
-        const address = new URL(window.location.href);
-        address.searchParams.set("week", report.date);
-        window.history.replaceState(null, "", address);
+        const addr = new URL(window.location.href);
+        addr.searchParams.set("type", currentType);
+        if (currentType === "weekly") addr.searchParams.set("week", report.date);
+        else { addr.searchParams.delete("week"); addr.searchParams.set("quarter", `${report.year}-Q${report.quarter}`); }
+        window.history.replaceState(null, "", addr);
       }
     }
 
-    function showError(message) {
+    function showError(msg) {
       loading.hidden = true;
       frame.hidden = true;
       error.hidden = false;
-      errorDetail.textContent = message;
+      errorDetail.textContent = msg;
     }
 
-    async function initialize() {
+    async function loadType(type) {
+      currentType = type;
+      dirBase = type === "weekly" ? WEEKLY_DIR : QUARTERLY_DIR;
+      // 更新按钮文字
+      olderButton.textContent = type === "weekly" ? "上一周" : "上一季度";
+      newerButton.textContent = type === "weekly" ? "后一周" : "后一季度";
+
       try {
-        const response = await fetch(`${reportDirectory}index.json`, {cache: "no-store"});
-        if (!response.ok) throw new Error("清单读取失败");
-        const manifest = await response.json();
-        reports = (manifest.reports || [])
-          .filter(report => /^\d{4}-\d{2}-\d{2}$/.test(report.date) && /^market_weekly_\d{4}-\d{2}-\d{2}\.html$/.test(report.file))
-          .sort((a, b) => b.date.localeCompare(a.date));
+        const resp = await fetch(`${dirBase}index.json`, {cache: "no-store"});
+        if (!resp.ok) throw new Error("清单读取失败");
+        const manifest = await resp.json();
+        if (type === "weekly") {
+          reports = (manifest.reports || [])
+            .filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.date) && /^market_weekly_\d{4}-\d{2}-\d{2}\.html$/.test(r.file))
+            .sort((a, b) => b.date.localeCompare(a.date))
+            .map(r => ({ date: r.date, file: r.file }));
+        } else {
+          reports = (manifest.quarters || [])
+            .sort((a, b) => (b.year - a.year) || (b.quarter - a.quarter))
+            .map(q => ({ year: q.year, quarter: q.quarter, file: q.file }));
+        }
         if (!reports.length) throw new Error("清单中没有可展示的报告");
+        // 填充下拉
         select.innerHTML = "";
-        reports.forEach(report => {
-          const option = document.createElement("option");
-          option.value = report.date;
-          option.textContent = dateLabel(report.date);
-          select.appendChild(option);
+        reports.forEach(r => {
+          const opt = document.createElement("option");
+          if (type === "weekly") { opt.value = r.date; opt.textContent = labelWeek(r.date); }
+          else { opt.value = `${r.year}-Q${r.quarter}`; opt.textContent = labelQuarter(r); }
+          select.appendChild(opt);
         });
         select.disabled = false;
         loading.hidden = true;
-        const requested = new URLSearchParams(window.location.search).get("week");
-        showReport(reports.some(report => report.date === requested) ? requested : reports[0].date);
+        // 地址参数
+        const params = new URLSearchParams(window.location.search);
+        let requestedIdx = 0;
+        if (type === "weekly") {
+          const w = params.get("week");
+          const idx = reports.findIndex(r => r.date === w);
+          if (idx >= 0) requestedIdx = idx;
+        } else {
+          const q = params.get("quarter");
+          if (q) {
+            const m = q.match(/^(\d{4})-Q([1-4])$/);
+            if (m) {
+              const idx = reports.findIndex(r => r.year === +m[1] && r.quarter === +m[2]);
+              if (idx >= 0) requestedIdx = idx;
+            }
+          }
+        }
+        showReport(requestedIdx, false);
       } catch (_) {
-        showError("请确认已上传主页面、报告清单及完整报告目录。每周在本地生成报告后，将更新后的文件一并发布。");
+        showError("请确认报告清单已正确上传。每周本地生成报告后，将更新后的文件一并发布。");
       }
     }
 
-    select.addEventListener("change", () => showReport(select.value));
-    olderButton.addEventListener("click", () => showReport(reports[select.selectedIndex + 1]?.date));
-    newerButton.addEventListener("click", () => showReport(reports[select.selectedIndex - 1]?.date));
+    tabs.forEach(tab => tab.addEventListener("click", () => {
+      tabs.forEach(t => t.classList.toggle("active", t === tab));
+      loadType(tab.dataset.type);
+    }));
+    select.addEventListener("change", () => {
+      const idx = reports.findIndex(r => {
+        if (currentType === "weekly") return r.date === select.value;
+        return `${r.year}-Q${r.quarter}` === select.value;
+      });
+      if (idx >= 0) showReport(idx);
+    });
+    olderButton.addEventListener("click", () => {
+      const i = select.selectedIndex;
+      if (i < reports.length - 1) showReport(i + 1);
+    });
+    newerButton.addEventListener("click", () => {
+      const i = select.selectedIndex;
+      if (i > 0) showReport(i - 1);
+    });
     frame.addEventListener("load", resizeReport);
     window.addEventListener("resize", resizeReport);
-    initialize();
+
+    // 初始加载：地址栏 type 参数决定
+    const initType = new URLSearchParams(window.location.search).get("type");
+    loadType(initType === "quarterly" ? "quarterly" : "weekly");
   </script>
 </body>
 </html>

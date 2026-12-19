@@ -16,15 +16,20 @@
 
 ```
 market-weekly-report/
-├── index.html                       # 🌐 主引导页（下拉菜单切换历史周，默认展示最新一周）
+├── index.html                       # 🌐 主引导页（Tab 切换周报 / 季报，下拉切换历史）
 ├── LICENSE                          # ⚖️ 开源许可协议 (CC BY 4.0)
 ├── README.md                        # 📖 项目说明文档
-└── reports/                         # 📁 历年历周生成的 HTML 报告目录
-    ├── index.json                   # 📋 历史索引（由生成脚本自动维护）
-    ├── market_weekly_2021-11-19.html
-    ├── market_weekly_2021-11-26.html
-    ├── ...                          # 按周五日期命名，每周一份
-    └── market_weekly_2026-12-18.html  # 最新一周报告
+├── reports/                         # 📁 历年历周生成的 HTML 报告目录
+│   ├── index.json                   # 📋 历史索引（由生成脚本自动维护）
+│   ├── market_weekly_2021-11-19.html
+│   ├── market_weekly_2021-11-26.html
+│   ├── ...                          # 按周五日期命名，每周一份
+│   └── market_weekly_2026-12-18.html  # 最新一周报告
+└── quarters/                        # 📁 季度深度分析报告
+    ├── index.json                   # 📋 季度索引
+    ├── quarterly_2026_Q1.html
+    ├── quarterly_2026_Q2.html
+    └── quarterly_2026_Q3.html
 ```
 
 ### 📊 报告覆盖范围

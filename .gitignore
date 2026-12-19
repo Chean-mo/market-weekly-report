@@ -1,12 +1,18 @@
-# 根目录：只放行入口、说明和 reports/
+# 根目录：只放行入口、说明和 reports/ / quarters/
 *
 !.gitignore
 !index.html
 !README.md
 !LICENSE
 !reports/
+!quarters/
 
 # reports/：只放行 HTML 报告和 index.json
 reports/*
 !reports/index.json
 !reports/market_weekly_*.html
+
+# quarters/：只放行 HTML 报告和 index.json
+quarters/*
+!quarters/index.json
+!quarters/quarterly_*.html

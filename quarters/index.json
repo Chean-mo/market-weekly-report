@@ -1,0 +1,19 @@
+{
+  "quarters": [
+    {
+      "year": 2026,
+      "quarter": 3,
+      "file": "quarterly_2026_Q3.html"
+    },
+    {
+      "year": 2026,
+      "quarter": 2,
+      "file": "quarterly_2026_Q2.html"
+    },
+    {
+      "year": 2026,
+      "quarter": 1,
+      "file": "quarterly_2026_Q1.html"
+    }
+  ]
+}
